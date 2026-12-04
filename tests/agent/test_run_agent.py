@@ -5,6 +5,8 @@ pieces. The OpenAI client and tool loading are mocked so no network calls
 are made.
 """
 
+from tools.mcp.models import get_runtime_store as _get_mcp_runtime_store
+_mcp_store = _get_mcp_runtime_store()
 import io
 import json
 import logging
@@ -26,11 +28,9 @@ from agent.memory_manager import MemoryManager
 from agent.prompt_builder import DEFAULT_AGENT_IDENTITY
 from tui_gateway import server as tui_server
 
-
 # ---------------------------------------------------------------------------
 # Fixtures
 # ---------------------------------------------------------------------------
-
 
 def _make_tool_defs(*names: str) -> list:
     """Build minimal tool definition list accepted by AIAgent.__init__."""
@@ -46,15 +46,9 @@ def _make_tool_defs(*names: str) -> list:
         for n in names
     ]
 
-
 def test_is_destructive_command_treats_cp_as_mutating():
     from agent.tool_dispatch_helpers import _is_destructive_command
     assert _is_destructive_command("cp .env.local .env") is True
-
-
-
-
-
 
 @pytest.fixture(autouse=True)
 def _mock_plugin_discovery(monkeypatch):
@@ -2386,7 +2380,9 @@ class TestMcpParallelToolBatch:
     def test_mcp_tools_parallel_when_server_opted_in(self):
         """MCP tools from a parallel-safe server can run concurrently."""
         from agent.tool_dispatch_helpers import _should_parallelize_tool_batch
-        from tools.mcp.client import _mcp_tool_server_names, _parallel_safe_servers, _lock
+        _mcp_tool_server_names = _mcp_store.tool_server_names
+        _parallel_safe_servers = _mcp_store.parallel_safe
+        _lock = _mcp_store.lock
         with _lock:
             _parallel_safe_servers.add("github")
             _mcp_tool_server_names["mcp__github__list_repos"] = "github"
